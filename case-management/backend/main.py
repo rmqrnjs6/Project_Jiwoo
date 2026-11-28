@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Response, status
@@ -6,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from .access_control import LocalAccessMiddleware
 from .database import Base, engine, get_db, check_database_ready, database_backend_name
 from .action_engine import execute_action, get_or_create_permission, set_permission
 from .evidence_discovery import (
@@ -75,6 +77,7 @@ from .timeline import build_user_timeline
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="AI Judgment API", version="1.0.0-rc6")
+app.add_middleware(LocalAccessMiddleware, password=os.getenv("APP_ACCESS_PASSWORD", ""))
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_DIR = PROJECT_ROOT / "frontend"

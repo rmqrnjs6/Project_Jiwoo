@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import shutil
+import tempfile
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +23,7 @@ APP_FILES = {
     "release-support-response/backend/response_composer.py": "response_composer.py",
     "release-support-response/backend/support_engine.py": "support_engine.py",
     "system-runtime/backend/database.py": "database.py",
+    "system-runtime/backend/access_control.py": "access_control.py",
     "system-runtime/backend/main.py": "main.py",
 }
 
@@ -44,10 +47,53 @@ def copy_required(src: Path, dst: Path) -> None:
     shutil.copy2(src, dst)
 
 
+MARKER = ".jiwoo-generated-runtime"
+MARKER_CONTENT = "Project_Jiwoo runtime v1\n"
+
+
+def validated_output_path(output: Path) -> Path:
+    requested = output.expanduser().absolute()
+    resolved = requested.resolve()
+    root = ROOT.resolve()
+    if resolved == root or root.is_relative_to(resolved):
+        raise ValueError("Output cannot be the repository or its ancestor")
+    if requested.is_symlink() or (requested.is_relative_to(root) and not resolved.is_relative_to(root)):
+        raise ValueError("Output cannot follow a symlink outside the repository")
+    if resolved.is_relative_to(root) and resolved != root / ".runtime-build":
+        raise ValueError("Use .runtime-build for output inside the repository")
+    if resolved.exists():
+        marker = resolved / MARKER
+        if not resolved.is_dir() or marker.is_symlink() or not marker.is_file() or marker.read_text() != MARKER_CONTENT:
+            raise ValueError("Existing output is not a verified generated directory; choose a new path")
+    return resolved
+
+
 def assemble(output: Path) -> None:
-    output = output.resolve()
-    if output.exists():
-        shutil.rmtree(output)
+    output = validated_output_path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    # Assemble separately; preserve the previous output even on a copy failure.
+    with tempfile.TemporaryDirectory(prefix=".jiwoo-stage-", dir=output.parent) as temp:
+        stage = Path(temp) / "runtime"
+        stage.mkdir()
+        _build(stage)
+        (stage / MARKER).write_text(MARKER_CONTENT)
+        output = validated_output_path(output)
+        backup = None
+        if output.exists():
+            backup = output.with_name(output.name + ".backup-" + uuid.uuid4().hex)
+            output.rename(backup)
+        try:
+            stage.rename(output)
+        except OSError:
+            if backup is not None and not output.exists():
+                backup.rename(output)
+            raise
+        if backup is not None:
+            print(f"Previous runtime preserved at: {backup}")
+    print(f"Runtime assembled at: {output}")
+
+
+def _build(output: Path) -> None:
 
     app_dir = output / "backend" / "app"
     tests_dir = output / "backend" / "tests"
@@ -85,7 +131,6 @@ def assemble(output: Path) -> None:
     if version_file.exists():
         copy_required(version_file, output / "VERSION.txt")
 
-    print(f"Runtime assembled at: {output}")
 
 
 def main() -> None:
