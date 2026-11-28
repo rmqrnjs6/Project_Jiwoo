@@ -223,6 +223,8 @@ AI-Judgment-System/
 python tools\assemble_runtime.py
 ```
 
+기존 출력이 확인된 생성물일 때만 새 Runtime으로 교체하고, 이전 폴더는 고유한 백업 이름으로 보존합니다. 최초 수정 이전에 생성한 표시 없는 폴더는 자동 삭제하지 않습니다. 다른 출력 경로를 사용하거나 기존 폴더를 수동 보관하세요.
+
 기본 출력 위치:
 
 ```text
@@ -248,9 +250,10 @@ python tools\assemble_runtime.py
 Copy-Item .env.example .env
 ```
 
-필요 시, `.env`에 OpenAI API Key를 입력합니다.
+`.env`에 고유한 앱 접근 비밀번호(권장 16자 이상)를 설정합니다. 브라우저의 HTTP Basic 로그인 아이디는 `owner`입니다. OpenAI API Key는 필요한 경우에만 입력합니다.
 
 ```env
+APP_ACCESS_PASSWORD=
 OPENAI_API_KEY=
 ```
 
@@ -262,7 +265,7 @@ docker compose up -d --build
 
 또는 Windows에서 `START_DOCKER.bat`을 실행하면 같은 작업을 수행합니다.
 
-실행 후:
+실행 후 (루프백 주소에서만 접근 가능):
 
 ```text
 Web:      http://localhost:8000
@@ -285,3 +288,6 @@ docker compose stop
 ## 7. 기록 수정·재검증 원칙
 
 현재 판단은 검증된 근거에 따라 갱신할 수 있으며, 과거 판단과 원본 증거는 변경 이력으로 보존합니다. 명확한 결론과 판단 보류를 구분하고 신뢰도(%)를 진릿값으로 오해하지 않도록 합니다. 자세한 기준과 아직 검증이 필요한 구현 항목은 [기록 수정·재검증 원칙](RECORD_REVISION_POLICY.md)을 참고하세요.
+
+### 접근 제어 검증 범위
+Compose는 127.0.0.1에만 포트를 노출하고 앱 비밀번호를 필수로 요구합니다. 단일 소유자 인증은 Case·실행 권한 API 전반에 적용되며 /ready는 상태 확인용으로 남깁니다. 비밀번호 없는 직접 실행은 로컬 테스트 전용입니다. 운영 공개 배포, 다중 사용자 권한 분리, TLS 및 인증 실패 제한은 미구현이므로 외부에 공개하지 마세요.
