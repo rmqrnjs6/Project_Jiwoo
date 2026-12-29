@@ -11,6 +11,7 @@ APP_FILES = {
     "common/backend/models.py": "models.py",
     "common/backend/schemas.py": "schemas.py",
     "common/backend/services.py": "services.py",
+    "common/backend/quality_checks.py": "quality_checks.py",
     "evidence/backend/evidence_discovery.py": "evidence_discovery.py",
     "reliability-source/backend/reliability_engine.py": "reliability_engine.py",
     "reliability-source/backend/source_verification.py": "source_verification.py",

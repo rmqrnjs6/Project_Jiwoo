@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import ipaddress
 from abc import ABC, abstractmethod
-from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, model_validator
 
 from .models import Evidence, EvidenceSourceType, SourceVerificationStatus
+from .quality_checks import inspect_source_url
 
 
 class SourceVerificationDecision(BaseModel):
@@ -38,32 +37,6 @@ class SourceVerificationProvider(ABC):
         raise NotImplementedError
 
 
-def _is_public_host(host: str | None) -> bool:
-    if not host:
-        return False
-    normalized = host.rstrip(".").casefold()
-    if normalized == "localhost" or normalized.endswith(".localhost") or normalized.endswith(".local"):
-        return False
-
-    try:
-        ip = ipaddress.ip_address(normalized)
-    except ValueError:
-        # A normal DNS hostname is only structurally plausible here. We deliberately
-        # do not resolve it or make a network request in the local verifier.
-        return True
-
-    return not any(
-        (
-            ip.is_private,
-            ip.is_loopback,
-            ip.is_link_local,
-            ip.is_multicast,
-            ip.is_reserved,
-            ip.is_unspecified,
-        )
-    )
-
-
 class LocalMetadataVerificationProvider(SourceVerificationProvider):
     """No-network source metadata check.
 
@@ -73,7 +46,7 @@ class LocalMetadataVerificationProvider(SourceVerificationProvider):
     """
 
     provider_name = "local-metadata"
-    method_version = "local-metadata-v1"
+    method_version = "local-metadata-v2"
 
     def verify(self, *, evidence: Evidence) -> SourceVerificationDecision:
         if not evidence.source_url:
@@ -90,23 +63,10 @@ class LocalMetadataVerificationProvider(SourceVerificationProvider):
                 method_version=self.method_version,
             )
 
-        parsed = urlsplit(evidence.source_url)
-        host_public = _is_public_host(parsed.hostname)
-        scheme_supported = parsed.scheme in {"http", "https"}
-        has_credentials = parsed.username is not None or parsed.password is not None
-
-        checks = {
-            "url_present": True,
-            "scheme": parsed.scheme,
-            "scheme_supported": scheme_supported,
-            "https": parsed.scheme == "https",
-            "host_present": bool(parsed.hostname),
-            "host_is_public": host_public,
-            "embedded_credentials": has_credentials,
-            "network_request_performed": False,
-        }
-
-        if not scheme_supported or not parsed.hostname or not host_public or has_credentials:
+        checks = inspect_source_url(evidence.source_url)
+        if not (checks["url_structure_valid"] and checks["scheme_supported"]
+                and checks["host_present"] and checks["host_is_public"]
+                and not checks["embedded_credentials"]):
             return SourceVerificationDecision(
                 status=SourceVerificationStatus.INVALID,
                 rationale=(

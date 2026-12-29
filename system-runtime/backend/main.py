@@ -15,7 +15,9 @@ from .evidence_discovery import (
     get_demo_evidence_discovery_provider,
     get_evidence_discovery_provider,
 )
-from .judgment_engine import JudgmentProvider, JudgmentProviderError, get_judgment_provider
+from .judgment_engine import (
+    JudgmentProvider, JudgmentProviderError, get_judgment_provider, validate_decision_evidence,
+)
 from .reliability_engine import ReliabilityProvider, get_reliability_provider
 from .source_verification import SourceVerificationProvider, get_source_verification_provider
 from .models import (
@@ -907,6 +909,7 @@ def judge_case(
 
     try:
         decision = provider.judge(case=case, evidence=evidence)
+        validate_decision_evidence(decision, evidence)
     except JudgmentProviderError as exc:
         append_history(
             db,

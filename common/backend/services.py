@@ -108,8 +108,8 @@ def build_decision_snapshot(
     current rows.
     """
 
-    prompt_version = os.getenv("JUDGMENT_PROMPT_VERSION", "judgment-prompt-v1")
-    judgment_rule_version = os.getenv("JUDGMENT_RULE_VERSION", "judgment-rules-v1")
+    prompt_version = os.getenv("JUDGMENT_PROMPT_VERSION", "judgment-prompt-v2")
+    judgment_rule_version = os.getenv("JUDGMENT_RULE_VERSION", "judgment-rules-v2")
     reliability_rule_version = os.getenv(
         "RELIABILITY_RULE_VERSION", MetadataReliabilityProvider.method_version
     )

@@ -179,7 +179,7 @@ def test_source_verification_history_is_queryable():
     assert history.status_code == 200
     assert len(history.json()) == 1
     assert history.json()[0]["revision_no"] == 1
-    assert history.json()[0]["method_version"] == "local-metadata-v1"
+    assert history.json()[0]["method_version"] == "local-metadata-v2"
 
 
 def test_partial_source_review_causes_source_reviewed_not_new_evidence_trigger():
